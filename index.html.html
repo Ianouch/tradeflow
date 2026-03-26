@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeFlow — Journal & Apprentissage</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --bg2: #10141c;
+    --bg3: #161b26;
+    --card: #1a2030;
+    --border: #252d3d;
+    --accent: #00e5a0;
+    --accent2: #0077ff;
+    --accent3: #ff4d6d;
+    --accent4: #f5c518;
+    --text: #e8eaf0;
+    --text2: #8892a4;
+    --text3: #4a5568;
+    --green: #00e5a0;
+    --red: #ff4d6d;
+    --yellow: #f5c518;
+    --radius: 12px;
+    --radius-lg: 20px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: var(--bg2); } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  
+  /* AUTH */
+  .auth-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); position: relative; overflow: hidden; }
+  .auth-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 20% 50%, rgba(0,229,160,0.08) 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(0,119,255,0.08) 0%, transparent 60%); }
+  .auth-card { position: relative; z-index: 1; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 48px; width: 100%; max-width: 420px; }
+  .auth-logo { font-size: 2rem; font-weight: 800; color: var(--accent); letter-spacing: -1px; margin-bottom: 8px; }
+  .auth-sub { color: var(--text2); font-size: 0.9rem; margin-bottom: 32px; }
+  .auth-tabs { display: flex; gap: 4px; background: var(--bg2); border-radius: 8px; padding: 4px; margin-bottom: 28px; }
+  .auth-tab { flex: 1; padding: 8px; text-align: center; cursor: pointer; border-radius: 6px; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; color: var(--text2); }
+  .auth-tab.active { background: var(--accent); color: #000; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-group input { width: 100%; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'Syne', sans-serif; font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
+  .form-group input:focus { border-color: var(--accent); }
+  .btn { width: 100%; padding: 13px; background: var(--accent); color: #000; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { width: auto; padding: 8px 16px; font-size: 0.82rem; margin-top: 0; }
+  .btn-danger { background: var(--red); }
+  .btn-blue { background: var(--accent2); }
+  .auth-err { color: var(--red); font-size: 0.82rem; margin-top: 8px; text-align: center; }
+
+  /* LAYOUT */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 0; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; transition: transform 0.3s; }
+  .sidebar-logo { padding: 0 24px 24px; font-size: 1.4rem; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; border-bottom: 1px solid var(--border); }
+  .sidebar-logo span { color: var(--text2); font-weight: 400; font-size: 0.75rem; display: block; margin-top: 2px; }
+  .sidebar-nav { flex: 1; padding: 16px 0; overflow-y: auto; }
+  .nav-section { padding: 8px 24px 4px; font-size: 0.65rem; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 24px; cursor: pointer; transition: all 0.15s; color: var(--text2); font-size: 0.88rem; font-weight: 600; position: relative; }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-item.active { color: var(--accent); background: rgba(0,229,160,0.08); }
+  .nav-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
+  .nav-icon { font-size: 1.1rem; width: 20px; text-align: center; }
+  .sidebar-user { padding: 16px 24px; border-top: 1px solid var(--border); }
+  .user-email { font-size: 0.75rem; color: var(--text2); margin-bottom: 8px; word-break: break-all; }
+  .btn-logout { background: transparent; border: 1px solid var(--border); color: var(--text2); border-radius: 6px; padding: 6px 12px; font-size: 0.78rem; cursor: pointer; font-family: 'Syne', sans-serif; font-weight: 600; transition: all 0.2s; }
+  .btn-logout:hover { border-color: var(--red); color: var(--red); }
+  
+  /* MOBILE NAV */
+  .mobile-header { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 200; background: var(--bg2); border-bottom: 1px solid var(--border); padding: 14px 20px; justify-content: space-between; align-items: center; }
+  .mobile-logo { font-size: 1.2rem; font-weight: 800; color: var(--accent); }
+  .hamburger { background: none; border: none; color: var(--text); font-size: 1.4rem; cursor: pointer; }
+  .mobile-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 99; }
+  .mobile-bottom-nav { display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 100; background: var(--bg2); border-top: 1px solid var(--border); padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
+  .bottom-nav-items { display: flex; justify-content: space-around; }
+  .bottom-nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 12px; cursor: pointer; color: var(--text3); font-size: 0.65rem; font-weight: 600; transition: color 0.15s; }
+  .bottom-nav-item.active { color: var(--accent); }
+  .bottom-nav-icon { font-size: 1.2rem; }
+
+  /* MAIN */
+  .main { margin-left: 240px; flex: 1; min-height: 100vh; }
+  .page { padding: 32px; max-width: 1100px; }
+  .page-title { font-size: 1.8rem; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.5px; }
+  .page-sub { color: var(--text2); font-size: 0.88rem; margin-bottom: 28px; }
+  
+  /* CARDS */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-title { font-size: 0.85rem; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  
+  /* STATS */
+  .stat-value { font-size: 1.8rem; font-weight: 800; font-family: 'Space Mono', monospace; }
+  .stat-label { font-size: 0.75rem; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+  
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 700; }
+  .badge-green { background: rgba(0,229,160,0.15); color: var(--green); }
+  .badge-red { background: rgba(255,77,109,0.15); color: var(--red); }
+  .badge-yellow { background: rgba(245,197,24,0.15); color: var(--yellow); }
+  .badge-blue { background: rgba(0,119,255,0.15); color: var(--accent2); }
+
+  /* FORM ELEMENTS */
+  .input { width: 100%; padding: 10px 14px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'Syne', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.2s; }
+  .input:focus { border-color: var(--accent); }
+  .textarea { resize: vertical; min-height: 80px; }
+  .select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238892a4' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+  .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .form-field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 120px; }
+  .form-label { font-size: 0.75rem; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+  
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  
+  /* TRADE CARD */
+  .trade-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 12px; cursor: pointer; transition: border-color 0.2s; }
+  .trade-card:hover { border-color: var(--accent); }
+  .trade-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .trade-symbol { font-size: 1.1rem; font-weight: 800; font-family: 'Space Mono', monospace; }
+  .trade-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .trade-comment { font-size: 0.82rem; color: var(--text2); line-height: 1.5; }
+  .trade-images { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .trade-img { width: 80px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; }
+  
+  /* EVALUATION */
+  .eval-slider-group { margin-bottom: 20px; }
+  .eval-slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .eval-slider-label { font-size: 0.85rem; font-weight: 700; }
+  .eval-slider-value { font-size: 1rem; font-weight: 800; font-family: 'Space Mono', monospace; }
+  input[type=range] { width: 100%; height: 6px; appearance: none; background: var(--border); border-radius: 3px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; background: var(--accent); border-radius: 50%; cursor: pointer; }
+  .score-circle { width: 90px; height: 90px; border-radius: 50%; border: 3px solid var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .score-num { font-size: 1.5rem; font-weight: 800; font-family: 'Space Mono', monospace; color: var(--accent); }
+  .score-label { font-size: 0.6rem; font-weight: 700; color: var(--text2); text-transform: uppercase; }
+  
+  /* LEARNING */
+  .challenge-card { background: linear-gradient(135deg, var(--card) 0%, rgba(0,119,255,0.05) 100%); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 20px; position: relative; overflow: hidden; }
+  .challenge-card::before { content: ''; position: absolute; top: -30px; right: -30px; width: 120px; height: 120px; background: radial-gradient(circle, rgba(0,229,160,0.1), transparent 70%); border-radius: 50%; }
+  .challenge-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; background: rgba(0,229,160,0.15); border-radius: 20px; font-size: 0.72rem; font-weight: 700; color: var(--accent); margin-bottom: 12px; }
+  .challenge-title { font-size: 1.15rem; font-weight: 800; margin-bottom: 8px; }
+  .challenge-desc { font-size: 0.88rem; color: var(--text2); line-height: 1.6; }
+  .progress-bar { width: 100%; height: 6px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s; }
+  
+  /* CONCEPT CARDS */
+  .concept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .concept-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; cursor: pointer; transition: all 0.2s; }
+  .concept-card:hover { border-color: var(--accent2); transform: translateY(-2px); }
+  .concept-icon { font-size: 1.8rem; margin-bottom: 10px; }
+  .concept-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 6px; }
+  .concept-desc { font-size: 0.78rem; color: var(--text2); line-height: 1.5; }
+  .concept-tag { font-size: 0.68rem; font-weight: 700; color: var(--accent2); margin-top: 8px; }
+  
+  /* AI CHAT */
+  .chat-container { display: flex; flex-direction: column; height: 500px; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 0.87rem; line-height: 1.6; }
+  .chat-msg.user { background: var(--accent2); color: #fff; align-self: flex-end; border-radius: 12px 12px 4px 12px; }
+  .chat-msg.ai { background: var(--bg3); border: 1px solid var(--border); align-self: flex-start; border-radius: 12px 12px 12px 4px; }
+  .chat-msg.loading { color: var(--text2); font-style: italic; }
+  .chat-input-row { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .chat-input { flex: 1; padding: 10px 14px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'Syne', sans-serif; font-size: 0.88rem; outline: none; }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-send { padding: 10px 16px; background: var(--accent); color: #000; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer; font-size: 0.88rem; }
+  .chat-send:disabled { opacity: 0.5; cursor: default; }
+  
+  /* CONFIG */
+  .config-banner { background: rgba(245,197,24,0.08); border: 1px solid rgba(245,197,24,0.3); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+  .config-banner p { font-size: 0.83rem; color: var(--yellow); line-height: 1.6; }
+  
+  /* IMAGE PREVIEW */
+  .img-preview-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 400; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .img-preview-overlay img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; }
+  
+  /* TABS */
+  .tabs { display: flex; gap: 4px; background: var(--bg2); border-radius: 8px; padding: 4px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab { padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--text2); transition: all 0.2s; white-space: nowrap; }
+  .tab.active { background: var(--card); color: var(--text); }
+  
+  /* CHART CONTAINER */
+  .chart-wrapper { position: relative; height: 220px; }
+  
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 20px; color: var(--text2); }
+  .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-text { font-size: 0.9rem; line-height: 1.6; }
+  
+  /* SEPARATOR */
+  .sep { height: 1px; background: var(--border); margin: 20px 0; }
+  
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .mobile-overlay.open { display: block; }
+    .mobile-header { display: flex; }
+    .mobile-bottom-nav { display: block; }
+    .main { margin-left: 0; padding-bottom: 70px; }
+    .page { padding: 72px 16px 16px; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .concept-grid { grid-template-columns: 1fr; }
+    .form-row { flex-direction: column; }
+    .modal { padding: 20px; }
+    .chat-container { height: 420px; }
+    .chat-msg { max-width: 90%; }
+  }
+  
+  /* ANIMATIONS */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.3s ease; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+  
+  .dot-pulse { display: flex; gap: 4px; align-items: center; }
+  .dot-pulse span { width: 6px; height: 6px; background: var(--text2); border-radius: 50%; animation: dotpulse 1.2s ease-in-out infinite; }
+  .dot-pulse span:nth-child(2) { animation-delay: 0.2s; }
+  .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dotpulse { 0%,80%,100% { opacity: 0.3; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+  
+  .firebase-config-input { width: 100%; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 0.78rem; outline: none; margin-bottom: 8px; }
+  .firebase-config-input:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ===================== CONFIG STORE =====================
+const CONFIG_KEY = 'tradeflow_config';
+const getConfig = () => {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'); } catch { return {}; }
+};
+const saveConfig = (cfg) => localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+
+// ===================== FIREBASE INIT =====================
+let db = null, auth = null, storage = null;
+
+function initFirebase(cfg) {
+  try {
+    if (firebase.apps.length) {
+      firebase.apps.forEach(app => app.delete());
+    }
+    firebase.initializeApp(cfg);
+    db = firebase.firestore();
+    auth = firebase.auth();
+    storage = firebase.storage();
+    return true;
+  } catch(e) {
+    console.error(e);
+    return false;
+  }
+}
+
+// ===================== TRADING CONCEPTS =====================
+const CONCEPTS = [
+  { id:'rr', icon:'⚖️', title:'Risk/Reward Ratio', tag:'Gestion du risque', desc:'Le rapport entre le risque pris et le gain potentiel. Un bon trader vise minimum 1:2 (risquer 1 pour gagner 2).', content:`## Risk/Reward Ratio\n\nLe R/R est le concept fondamental du trading rentable.\n\n**Formule :** R/R = (TP - Entrée) / (Entrée - SL)\n\n**Pourquoi c'est crucial :**\n- Avec un R/R de 1:2, tu peux être rentable avec seulement 40% de trades gagnants\n- Un mauvais R/R tue ton compte même avec 60% de winrate\n\n**Exemple :**\n- Entrée : 100$\n- Stop Loss : 98$ (risque = 2$)\n- Take Profit : 104$ (gain = 4$)\n- R/R = 4/2 = 2:1 ✅\n\n**Règle d'or :** Ne jamais prendre un trade avec un R/R inférieur à 1:1.5` },
+  { id:'sl', icon:'🛡️', title:'Stop Loss', tag:'Protection du capital', desc:'Ordre de protection qui coupe automatiquement une position perdante à un prix défini.', content:`## Stop Loss\n\nLe stop loss est ton meilleur ami. Il protège ton capital des grosses pertes.\n\n**Types de SL :**\n- **Fixed SL** : Placé à un % fixe (ex: 2%)\n- **ATR SL** : Basé sur la volatilité (Average True Range)\n- **Structure SL** : Sous un support / au-dessus d'une résistance\n\n**Règles fondamentales :**\n1. Toujours définir ton SL AVANT d'entrer\n2. Ne jamais déplacer son SL contre la position\n3. Le SL doit être logique techniquement\n\n**Erreur commune :** Placer le SL trop près pour "risquer moins" → tu te fais stopper souvent` },
+  { id:'tp', icon:'🎯', title:'Take Profit', tag:'Gestion des positions', desc:'Niveau de prix où tu fermes ta position pour encaisser tes gains.', content:`## Take Profit\n\n**Méthodes de TP :**\n- **Fixed TP** : Ratio R/R prédéfini\n- **Structure TP** : Prochaine résistance/support\n- **TP partiel** : Sortie en plusieurs fois (⅓ à 1R, ⅓ à 2R, ⅓ à 3R)\n\n**TP partiel — stratégie avancée :**\nCette méthode réduit la pression psychologique en sécurisant une partie des gains.\n\n**Trailing Stop :** Permet de laisser courir les profits en déplaçant le SL automatiquement.` },
+  { id:'support', icon:'📊', title:'Supports & Résistances', tag:'Analyse technique', desc:'Niveaux de prix où le marché a historiquement rebondi (support) ou été rejeté (résistance).', content:`## Supports & Résistances\n\n**Support :** Niveau où la demande dépasse l'offre → le prix rebondit\n**Résistance :** Niveau où l'offre dépasse la demande → le prix est rejeté\n\n**Types :**\n- Horizontaux (plus fiables)\n- Dynamiques (moyennes mobiles, trendlines)\n- Psychologiques (00, 50, 000)\n\n**Inversion S/R :** Un support cassé devient résistance et vice-versa\n\n**Comment les identifier :**\n1. Regarder les points hauts/bas significatifs\n2. Plus un niveau a été testé, plus il est important\n3. Utiliser plusieurs timeframes` },
+  { id:'rr2', icon:'📈', title:'Tendances & Timeframes', tag:'Analyse technique', desc:'Identifier la direction du marché et adapter son analyse selon la période de temps.', content:`## Tendances & Timeframes\n\n**Les 3 tendances :**\n- **Haussière (Uptrend)** : Sommets et creux montants\n- **Baissière (Downtrend)** : Sommets et creux descendants\n- **Latérale (Range)** : Prix évolue entre deux niveaux\n\n**Hiérarchie des timeframes :**\n- HTF (High Time Frame) : Mensuel, Hebdo, Journalier → tendance principale\n- MTF : 4H, 1H → biais directionnel\n- LTF : 15min, 5min → entrée précise\n\n**Règle :** Trader dans le sens du HTF` },
+  { id:'psych', icon:'🧠', title:'Psychologie du Trading', tag:'Mental', desc:'La partie la plus sous-estimée du trading. Maîtriser ses émotions est aussi important que la technique.', content:`## Psychologie du Trading\n\n**Les ennemis du trader :**\n- **FOMO** (Fear Of Missing Out) : Rentrer tard par peur de rater\n- **Revenge Trading** : Vouloir récupérer une perte immédiatement\n- **Overtrading** : Prendre trop de trades par ennui/avidité\n- **Biais de confirmation** : Ne voir que ce qu'on veut voir\n\n**Biases cognitifs :**\n- Anchoring : se fixer sur un prix de référence\n- Loss aversion : la douleur d'une perte > joie d'un gain équivalent\n\n**Solutions :**\n1. Journal de trading (tu le fais ici !)\n2. Règles strictes et plan de trading\n3. Méditation / respiration avant de trader\n4. Ne jamais trader sous stress ou fatigue` },
+  { id:'mm', icon:'💰', title:'Money Management', tag:'Gestion du risque', desc:'Comment gérer la taille de ses positions pour survivre sur le long terme.', content:`## Money Management\n\n**Règle des 1-2% :** Ne risquer jamais plus de 1-2% de son capital par trade\n\n**Calcul de la taille de position :**\n\`\`\`\nRisque $ = Capital × % Risque\nTaille = Risque $ / (Entrée - SL)\n\`\`\`\n\n**Exemple :**\n- Capital : 10 000$\n- Risque : 1% = 100$\n- Entrée : 100$, SL : 98$ → distance = 2$\n- Taille = 100/2 = 50 actions\n\n**Drawdown :** Perte maximale depuis un sommet. Un drawdown de 50% nécessite +100% pour récupérer !\n\n**Règle Kelly :** Formule mathématique pour l'allocation optimale` },
+  { id:'candlestick', icon:'🕯️', title:'Chandeliers Japonais', tag:'Analyse technique', desc:'Les patterns de chandeliers qui signalent des retournements ou continuations de tendance.', content:`## Chandeliers Japonais\n\n**Anatomie d'un chandelier :**\n- Corps : différence entre ouverture et fermeture\n- Mèche haute / basse : extrêmes de la période\n\n**Patterns de retournement :**\n- **Doji** : Corps très petit → indécision\n- **Marteau** : Longue mèche basse → rejection de la baisse\n- **Étoile filante** : Longue mèche haute → rejection de la hausse\n- **Englobant haussier/baissier** : Chandelier qui englobe le précédent\n\n**Patterns de continuation :**\n- **Marubozu** : Peu/pas de mèches → momentum fort\n- **Spinning top** : Corps petit + mèches → pause dans tendance` },
+];
+
+const DAILY_CHALLENGES = [
+  { id:1, title:"Analyse 3 trades passés", desc:"Prends 3 trades que tu as faits cette semaine et analyse-les : entrée justifiée ? SL logique ? TP respecté ? Écris tes conclusions.", type:"daily", xp:50 },
+  { id:2, title:"Backtesting 20 setups", desc:"Identifie et analyse 20 occurrences de ton setup préféré sur un graphique historique. Note le winrate et le R/R moyen.", type:"daily", xp:80 },
+  { id:3, title:"Journée sans trade impulsif", desc:"Aujourd'hui, ne prends que des trades avec un plan écrit AVANT l'entrée : niveau d'entrée, SL, TP, raison.", type:"daily", xp:60 },
+  { id:4, title:"Méditation de marché", desc:"Passe 15 minutes à observer les marchés sans toucher à rien. Observe les mouvements, les niveaux, les réactions. Entraîne ton œil.", type:"daily", xp:30 },
+  { id:5, title:"Calcule ton R:R moyen", desc:"Calcule le ratio Risk/Reward moyen de tes 10 derniers trades. Est-il positif ? Qu'est-ce que tu dois améliorer ?", type:"daily", xp:40 },
+  { id:6, title:"Identifie 5 niveaux clés", desc:"Sur ton instrument préféré, identifie les 5 niveaux de support/résistance les plus importants pour la semaine à venir.", type:"weekly", xp:100 },
+  { id:7, title:"Revue hebdomadaire complète", desc:"Analyse chaque trade de la semaine, calcule ton taux de réussite, ton gain/perte total, et identifie 3 points à améliorer.", type:"weekly", xp:150 },
+];
+
+// ===================== MAIN APP =====================
+function App() {
+  const [config, setConfig] = useState(getConfig());
+  const [firebaseReady, setFirebaseReady] = useState(false);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [page, setPage] = useState('learn');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    const cfg = getConfig();
+    if (cfg.firebaseConfig) {
+      const ok = initFirebase(cfg.firebaseConfig);
+      setFirebaseReady(ok);
+      if (ok) {
+        auth.onAuthStateChanged(u => { setUser(u); setAuthLoading(false); });
+      } else { setAuthLoading(false); }
+    } else { setAuthLoading(false); }
+  }, []);
+
+  const handleConfigSave = (cfg) => {
+    saveConfig(cfg);
+    setConfig(cfg);
+    const ok = initFirebase(cfg.firebaseConfig);
+    setFirebaseReady(ok);
+    if (ok) {
+      auth.onAuthStateChanged(u => { setUser(u); setAuthLoading(false); });
+    }
+  };
+
+  if (!firebaseReady || !config.firebaseConfig) {
+    return <SetupScreen onSave={handleConfigSave} />;
+  }
+  if (authLoading) {
+    return <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:'var(--bg)'}}>
+      <div className="spinner"></div>
+    </div>;
+  }
+  if (!user) return <AuthScreen onAuth={setUser} />;
+
+  const navItems = [
+    { id:'learn', icon:'📚', label:'Apprentissage' },
+    { id:'ai', icon:'🤖', label:'IA Trading' },
+    { id:'journal', icon:'📓', label:'Journal' },
+    { id:'eval', icon:'📊', label:'Évaluation' },
+    { id:'settings', icon:'⚙️', label:'Paramètres' },
+  ];
+
+  const pages = {
+    learn: <LearnPage user={user} />,
+    ai: <AIPage config={config} />,
+    journal: <JournalPage user={user} />,
+    eval: <EvalPage user={user} />,
+    settings: <SettingsPage config={config} onSave={handleConfigSave} user={user} />,
+  };
+
+  return (
+    <div className="app">
+      {/* Mobile overlay */}
+      <div className={`mobile-overlay ${sidebarOpen ? 'open':''}`} onClick={() => setSidebarOpen(false)} />
+      
+      {/* Sidebar */}
+      <div className={`sidebar ${sidebarOpen ? 'open':''}`}>
+        <div className="sidebar-logo">TradeFlow<span>Journal & Apprentissage</span></div>
+        <div className="sidebar-nav">
+          <div className="nav-section">Navigation</div>
+          {navItems.map(n => (
+            <div key={n.id} className={`nav-item ${page===n.id?'active':''}`} onClick={() => { setPage(n.id); setSidebarOpen(false); }}>
+              <span className="nav-icon">{n.icon}</span>{n.label}
+            </div>
+          ))}
+        </div>
+        <div className="sidebar-user">
+          <div className="user-email">{user.email}</div>
+          <button className="btn-logout" onClick={() => auth.signOut()}>Se déconnecter</button>
+        </div>
+      </div>
+
+      {/* Mobile header */}
+      <div className="mobile-header">
+        <div className="mobile-logo">TradeFlow</div>
+        <button className="hamburger" onClick={() => setSidebarOpen(true)}>☰</button>
+      </div>
+
+      {/* Main */}
+      <div className="main">
+        <div className="fade-in">
+          {pages[page] || pages.learn}
+        </div>
+      </div>
+
+      {/* Mobile bottom nav */}
+      <div className="mobile-bottom-nav">
+        <div className="bottom-nav-items">
+          {navItems.map(n => (
+            <div key={n.id} className={`bottom-nav-item ${page===n.id?'active':''}`} onClick={() => setPage(n.id)}>
+              <span className="bottom-nav-icon">{n.icon}</span>
+              <span>{n.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===================== SETUP SCREEN =====================
+function SetupScreen({ onSave }) {
+  const [cfg, setCfg] = useState({ apiKey:'', authDomain:'', projectId:'', storageBucket:'', messagingSenderId:'', appId:'' });
+  const [claudeKey, setClaudeKey] = useState('');
+  const [err, setErr] = useState('');
+
+  const fields = [
+    {k:'apiKey', label:'API Key'},
+    {k:'authDomain', label:'Auth Domain'},
+    {k:'projectId', label:'Project ID'},
+    {k:'storageBucket', label:'Storage Bucket'},
+    {k:'messagingSenderId', label:'Messaging Sender ID'},
+    {k:'appId', label:'App ID'},
+  ];
+
+  const handleSave = () => {
+    if (!cfg.apiKey || !cfg.projectId) { setErr('Remplis au moins API Key et Project ID'); return; }
+    onSave({ firebaseConfig: cfg, claudeApiKey: claudeKey });
+  };
+
+  return (
+    <div className="auth-wrapper">
+      <div className="auth-bg"></div>
+      <div className="auth-card" style={{maxWidth:520}}>
+        <div className="auth-logo">⚡ TradeFlow</div>
+        <div className="auth-sub">Configuration initiale — 2 minutes pour tout paramétrer</div>
+        <div className="config-banner">
+          <p>🔥 <strong>Firebase</strong> (gratuit) : crée un projet sur <a href="https://console.firebase.google.com" target="_blank" style={{color:'var(--yellow)'}}>console.firebase.google.com</a>, active Authentication (Email/Password) + Firestore + Storage, puis copie la config.<br/><br/>🤖 <strong>Claude API</strong> : clé sur <a href="https://console.anthropic.com" target="_blank" style={{color:'var(--yellow)'}}>console.anthropic.com</a> (pour l'IA trading)</p>
+        </div>
+        <div style={{fontSize:'0.85rem', fontWeight:700, color:'var(--accent)', marginBottom:12}}>Configuration Firebase</div>
+        {fields.map(f => (
+          <input key={f.k} className="firebase-config-input" placeholder={f.label} value={cfg[f.k]} onChange={e => setCfg({...cfg,[f.k]:e.target.value})} />
+        ))}
+        <div style={{fontSize:'0.85rem', fontWeight:700, color:'var(--accent)', marginBottom:12, marginTop:16}}>Clé API Claude (optionnel)</div>
+        <input className="firebase-config-input" placeholder="sk-ant-api03-..." value={claudeKey} onChange={e => setClaudeKey(e.target.value)} type="password" />
+        {err && <div className="auth-err">{err}</div>}
+        <button className="btn" style={{marginTop:20}} onClick={handleSave}>Configurer et démarrer 🚀</button>
+      </div>
+    </div>
+  );
+}
+
+// ===================== AUTH =====================
+function AuthScreen({ onAuth }) {
+  const [tab, setTab] = useState('login');
+  const [email, setEmail] = useState('');
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handle = async () => {
+    setErr(''); setLoading(true);
+    try {
+      if (tab === 'login') await auth.signInWithEmailAndPassword(email, pass);
+      else await auth.createUserWithEmailAndPassword(email, pass);
+    } catch(e) {
+      const msgs = { 'auth/user-not-found':'Compte introuvable', 'auth/wrong-password':'Mot de passe incorrect', 'auth/email-already-in-use':'Email déjà utilisé', 'auth/weak-password':'Mot de passe trop faible (6 car. min)', 'auth/invalid-email':'Email invalide' };
+      setErr(msgs[e.code] || e.message);
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="auth-wrapper">
+      <div className="auth-bg"></div>
+      <div className="auth-card">
+        <div className="auth-logo">TradeFlow</div>
+        <div className="auth-sub">Ton journal de trading intelligent</div>
+        <div className="auth-tabs">
+          <div className={`auth-tab ${tab==='login'?'active':''}`} onClick={() => setTab('login')}>Connexion</div>
+          <div className={`auth-tab ${tab==='register'?'active':''}`} onClick={() => setTab('register')}>Créer un compte</div>
+        </div>
+        <div className="form-group"><label>Email</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="trader@mail.com" /></div>
+        <div className="form-group"><label>Mot de passe</label><input type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="••••••••" onKeyDown={e=>e.key==='Enter'&&handle()} /></div>
+        {err && <div className="auth-err">{err}</div>}
+        <button className="btn" onClick={handle} disabled={loading}>{loading ? '...' : (tab==='login' ? 'Se connecter' : "Créer mon compte")}</button>
+      </div>
+    </div>
+  );
+}
+
+// ===================== LEARN PAGE =====================
+function LearnPage({ user }) {
+  const [tab, setTab] = useState('challenges');
+  const [conceptDetail, setConceptDetail] = useState(null);
+  const [completedChallenges, setCompletedChallenges] = useState([]);
+  const [learnedConcepts, setLearnedConcepts] = useState([]);
+  const [xp, setXp] = useState(0);
+
+  useEffect(() => {
+    if (!db || !user) return;
+    db.collection('learning').doc(user.uid).get().then(doc => {
+      if (doc.exists) {
+        const d = doc.data();
+        setCompletedChallenges(d.completedChallenges || []);
+        setLearnedConcepts(d.learnedConcepts || []);
+        setXp(d.xp || 0);
+      }
+    });
+  }, [user]);
+
+  const saveProgress = (cc, lc, newXp) => {
+    db.collection('learning').doc(user.uid).set({ completedChallenges: cc, learnedConcepts: lc, xp: newXp }, { merge: true });
+  };
+
+  const completeChallenge = (ch) => {
+    if (completedChallenges.includes(ch.id)) return;
+    const newCC = [...completedChallenges, ch.id];
+    const newXp = xp + ch.xp;
+    setCompletedChallenges(newCC);
+    setXp(newXp);
+    saveProgress(newCC, learnedConcepts, newXp);
+  };
+
+  const markLearned = (id) => {
+    if (learnedConcepts.includes(id)) return;
+    const newLC = [...learnedConcepts, id];
+    const newXp = xp + 25;
+    setLearnedConcepts(newLC);
+    setXp(newXp);
+    saveProgress(completedChallenges, newLC, newXp);
+  };
+
+  const level = Math.floor(xp / 200) + 1;
+  const xpInLevel = xp % 200;
+
+  return (
+    <div className="page">
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:12, marginBottom:24}}>
+        <div>
+          <div className="page-title">📚 Apprentissage</div>
+          <div className="page-sub">Concepts, défis quotidiens et progression</div>
+        </div>
+        <div className="card" style={{padding:'12px 20px', textAlign:'center', minWidth:140}}>
+          <div style={{fontSize:'0.7rem', color:'var(--text2)', fontWeight:700, textTransform:'uppercase', marginBottom:4}}>Niveau {level}</div>
+          <div style={{fontSize:'1.6rem', fontWeight:800, color:'var(--accent)', fontFamily:'Space Mono'}}>{xp} XP</div>
+          <div className="progress-bar" style={{marginTop:8}}>
+            <div className="progress-fill" style={{width:`${(xpInLevel/200)*100}%`}}></div>
+          </div>
+          <div style={{fontSize:'0.65rem', color:'var(--text3)', marginTop:4}}>{200-xpInLevel} XP pour niveau {level+1}</div>
+        </div>
+      </div>
+
+      <div className="tabs">
+        {[{id:'challenges',label:'🎯 Défis'},{id:'concepts',label:'📖 Concepts clés'},{id:'tips',label:'💡 Conseils'}].map(t => (
+          <div key={t.id} className={`tab ${tab===t.id?'active':''}`} onClick={() => setTab(t.id)}>{t.label}</div>
+        ))}
+      </div>
+
+      {tab === 'challenges' && (
+        <div className="fade-in">
+          <div style={{marginBottom:16}}>
+            <div style={{fontSize:'0.8rem', color:'var(--text2)', marginBottom:16}}>
+              <span className="badge badge-green" style={{marginRight:8}}>✅ {completedChallenges.length} complétés</span>
+              <span className="badge badge-yellow">{DAILY_CHALLENGES.length - completedChallenges.length} restants</span>
+            </div>
+          </div>
+          {['daily','weekly'].map(type => (
+            <div key={type} style={{marginBottom:24}}>
+              <div style={{fontSize:'0.8rem', fontWeight:700, color:'var(--text3)', textTransform:'uppercase', letterSpacing:'1px', marginBottom:12}}>
+                {type === 'daily' ? '⚡ Défis du jour' : '📅 Défis hebdomadaires'}
+              </div>
+              {DAILY_CHALLENGES.filter(c => c.type === type).map(ch => {
+                const done = completedChallenges.includes(ch.id);
+                return (
+                  <div key={ch.id} className="challenge-card" style={{opacity: done ? 0.6 : 1}}>
+                    <div style={{display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:12}}>
+                      <div>
+                        <div className="challenge-badge">{type === 'daily' ? '⚡ Quotidien' : '📅 Hebdo'} · +{ch.xp} XP</div>
+                        <div className="challenge-title">{done ? '✅ ' : ''}{ch.title}</div>
+                        <div className="challenge-desc">{ch.desc}</div>
+                      </div>
+                      {!done && (
+                        <button className="btn btn-sm" onClick={() => completeChallenge(ch)} style={{whiteSpace:'nowrap', minWidth:90}}>
+                          Marquer ✓
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'concepts' && (
+        <div className="fade-in">
+          {conceptDetail ? (
+            <div>
+              <button className="btn btn-sm btn-outline" onClick={() => setConceptDetail(null)} style={{marginBottom:16}}>← Retour</button>
+              <div className="card">
+                <div style={{fontSize:'2rem', marginBottom:12}}>{conceptDetail.icon}</div>
+                <div style={{fontSize:'1.2rem', fontWeight:800, marginBottom:8}}>{conceptDetail.title}</div>
+                <span className="badge badge-blue" style={{marginBottom:16}}>{conceptDetail.tag}</span>
+                <div style={{color:'var(--text2)', fontSize:'0.88rem', lineHeight:1.8, whiteSpace:'pre-wrap'}}>{conceptDetail.content.replace(/##/g,'').replace(/\*\*/g,'').replace(/`/g,'')}</div>
+                {!learnedConcepts.includes(conceptDetail.id) && (
+                  <button className="btn" style={{marginTop:20}} onClick={() => { markLearned(conceptDetail.id); setConceptDetail(null); }}>
+                    ✅ Marquer comme appris (+25 XP)
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="concept-grid">
+              {CONCEPTS.map(c => (
+                <div key={c.id} className="concept-card" onClick={() => setConceptDetail(c)}>
+                  <div className="concept-icon">{c.icon}</div>
+                  <div className="concept-title">{c.title}</div>
+                  <div className="concept-desc">{c.desc}</div>
+                  <div className="concept-tag">
+                    {learnedConcepts.includes(c.id) ? '✅ Appris' : c.tag}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'tips' && (
+        <div className="fade-in">
+          {[
+            {emoji:'🔑', title:'La règle des 1%', tip:'Ne risque jamais plus de 1% de ton capital par trade. Même avec 10 pertes consécutives, tu n\'as perdu que 10%. C\'est la survie avant tout.'},
+            {emoji:'📝', title:'Tiens un journal', tip:'Les traders rentables ont tous un point commun : ils documentent chaque trade. Pourquoi tu es entré ? Pourquoi tu es sorti ? Le journal révèle tes patterns (c\'est pour ça que tu es là !).'},
+            {emoji:'🎯', title:'Qualité > Quantité', tip:'Un trader amateur cherche à être dans le marché tout le temps. Un professionnel attend le setup parfait. Avoir 0 trade certains jours est une décision de trading.'},
+            {emoji:'⏰', title:'Sois patient', tip:'Les marchés existent depuis des siècles. Le setup que tu rates aujourd\'hui se représentera demain. La patience est une edge.'},
+            {emoji:'📈', title:'Trade le plan, pas les émotions', tip:'Définis TON plan AVANT l\'entrée : niveaux, raison, invalidation. Exécute-le mécaniquement. La décision doit être prise avant, pas pendant.'},
+            {emoji:'🧠', title:'Comprends ce que tu trades', tip:'Sais-tu exactement pourquoi tu es entré ? Si tu ne peux pas expliquer ton trade en 2 phrases claires, c\'est que tu speculer au hasard.'},
+          ].map((t,i) => (
+            <div key={i} className="card" style={{marginBottom:12, display:'flex', gap:16, alignItems:'flex-start'}}>
+              <div style={{fontSize:'1.8rem', flexShrink:0}}>{t.emoji}</div>
+              <div>
+                <div style={{fontWeight:700, marginBottom:6}}>{t.title}</div>
+                <div style={{color:'var(--text2)', fontSize:'0.85rem', lineHeight:1.6}}>{t.tip}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===================== AI PAGE =====================
+function AIPage({ config }) {
+  const [messages, setMessages] = useState([
+    { role:'ai', content:'Bonjour ! Je suis ton assistant trading IA. Pose-moi toutes tes questions sur le trading, l\'analyse technique, la psychologie, la gestion du risque... Je suis là pour t\'aider à progresser ! 🚀' }
+  ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior:'smooth' });
+  }, [messages]);
+
+  const send = async () => {
+    if (!input.trim() || loading) return;
+    const userMsg = input.trim();
+    setInput('');
+    setMessages(prev => [...prev, { role:'user', content: userMsg }]);
+    setLoading(true);
+
+    const apiKey = config.claudeApiKey;
+    if (!apiKey) {
+      setMessages(prev => [...prev, { role:'ai', content:"⚠️ Clé API Claude non configurée. Va dans Paramètres pour l'ajouter." }]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const history = messages.filter(m => m.role !== 'loading').map(m => ({
+        role: m.role === 'ai' ? 'assistant' : 'user',
+        content: m.content
+      }));
+      history.push({ role:'user', content: userMsg });
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'x-api-key': apiKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({
+          model:'claude-sonnet-4-20250514',
+          max_tokens:1000,
+          system:`Tu es un expert en trading financier, spécialisé dans l'analyse technique, la gestion du risque et la psychologie du trading. Tu réponds en français. Sois concis, précis et pédagogique. Utilise des exemples concrets. Aide l'utilisateur à comprendre les concepts et à améliorer ses performances de trading.`,
+          messages: history
+        })
+      });
+      const data = await res.json();
+      const reply = data.content?.[0]?.text || "Désolé, je n'ai pas pu répondre.";
+      setMessages(prev => [...prev, { role:'ai', content: reply }]);
+    } catch(e) {
+      setMessages(prev => [...prev, { role:'ai', content:"Erreur de connexion à l'IA. Vérifie ta clé API." }]);
+    }
+    setLoading(false);
+  };
+
+  const suggestions = ["C'est quoi le Risk/Reward ?", "Comment gérer mes émotions en trading ?", "Explique-moi les niveaux de support", "Quelle est la meilleure stratégie pour débuter ?", "Comment calculer ma taille de position ?"];
+
+  return (
+    <div className="page">
+      <div className="page-title">🤖 IA Trading</div>
+      <div className="page-sub">Ton assistant personnel pour apprendre et progresser</div>
+
+      <div style={{marginBottom:16, display:'flex', gap:8, flexWrap:'wrap'}}>
+        {suggestions.map((s,i) => (
+          <div key={i} style={{padding:'6px 12px', background:'var(--bg3)', border:'1px solid var(--border)', borderRadius:'20px', fontSize:'0.75rem', cursor:'pointer', color:'var(--text2)', transition:'all 0.2s'}}
+            onClick={() => { setInput(s); }}
+            onMouseEnter={e => { e.target.style.borderColor='var(--accent)'; e.target.style.color='var(--accent)'; }}
+            onMouseLeave={e => { e.target.style.borderColor='var(--border)'; e.target.style.color='var(--text2)'; }}>
+            {s}
+          </div>
+        ))}
+      </div>
+
+      <div className="card" style={{padding:0}}>
+        <div className="chat-container">
+          <div className="chat-messages">
+            {messages.map((m, i) => (
+              <div key={i} className={`chat-msg ${m.role}`}>
+                {m.role === 'ai' && loading && i === messages.length - 1 && m.content === '...' ? (
+                  <div className="dot-pulse"><span/><span/><span/></div>
+                ) : m.content}
+              </div>
+            ))}
+            {loading && (
+              <div className="chat-msg ai">
+                <div className="dot-pulse"><span/><span/><span/></div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+          <div className="chat-input-row">
+            <input className="chat-input" value={input} onChange={e => setInput(e.target.value)} placeholder="Pose ta question sur le trading..." onKeyDown={e => e.key === 'Enter' && send()} />
+            <button className="chat-send" onClick={send} disabled={loading || !input.trim()}>
+              {loading ? '...' : '→'}
+            </button>
+          </div>
+        </div>
+      </div>
+      {!config.claudeApiKey && (
+        <div className="config-banner" style={{marginTop:16}}>
+          <p>⚠️ Ajoute ta clé API Claude dans <strong>Paramètres</strong> pour activer l'IA.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===================== JOURNAL PAGE =====================
+function JournalPage({ user }) {
+  const [trades, setTrades] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editTrade, setEditTrade] = useState(null);
+  const [previewImg, setPreviewImg] = useState(null);
+  const [filterType, setFilterType] = useState('all');
+
+  useEffect(() => {
+    if (!db || !user) return;
+    const unsub = db.collection('trades').where('uid','==',user.uid).orderBy('date','desc').onSnapshot(snap => {
+      setTrades(snap.docs.map(d => ({ id:d.id, ...d.data() })));
+      setLoading(false);
+    });
+    return () => unsub();
+  }, [user]);
+
+  const filtered = filterType === 'all' ? trades : trades.filter(t => t.type === filterType);
+  const totalPnl = trades.reduce((s,t) => s + (parseFloat(t.pnl)||0), 0);
+  const wins = trades.filter(t => parseFloat(t.pnl) > 0).length;
+  const winrate = trades.length ? Math.round((wins/trades.length)*100) : 0;
+
+  return (
+    <div className="page">
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:12, marginBottom:20}}>
+        <div>
+          <div className="page-title">📓 Journal de Trading</div>
+          <div className="page-sub">Documente et analyse chaque trade</div>
+        </div>
+        <button className="btn btn-sm" onClick={() => { setEditTrade(null); setShowModal(true); }}>+ Nouveau trade</button>
+      </div>
+
+      <div className="grid-3" style={{marginBottom:20}}>
+        <div className="card">
+          <div className="card-title">P&L Total</div>
+          <div className={`stat-value ${totalPnl >= 0 ? 'positive':'negative'}`}>{totalPnl >= 0 ? '+':''}{totalPnl.toFixed(2)}€</div>
+        </div>
+        <div className="card">
+          <div className="card-title">Winrate</div>
+          <div className="stat-value" style={{color: winrate >= 50 ? 'var(--green)':'var(--red)'}}>{winrate}%</div>
+        </div>
+        <div className="card">
+          <div className="card-title">Trades</div>
+          <div className="stat-value">{trades.length}</div>
+          <div className="stat-label">{wins}W / {trades.length-wins}L</div>
+        </div>
+      </div>
+
+      <div className="tabs">
+        {[{id:'all',label:'Tous'},{id:'long',label:'Long'},{id:'short',label:'Short'}].map(f => (
+          <div key={f.id} className={`tab ${filterType===f.id?'active':''}`} onClick={() => setFilterType(f.id)}>{f.label}</div>
+        ))}
+      </div>
+
+      {loading ? <div style={{textAlign:'center', padding:40}}><div className="spinner"></div></div> :
+       filtered.length === 0 ? (
+        <div className="empty">
+          <div className="empty-icon">📭</div>
+          <div className="empty-text">Aucun trade encore.<br/>Clique sur "+ Nouveau trade" pour commencer !</div>
+        </div>
+       ) : (
+        filtered.map(t => (
+          <div key={t.id} className="trade-card" onClick={() => { setEditTrade(t); setShowModal(true); }}>
+            <div className="trade-header">
+              <div>
+                <span className="trade-symbol">{t.symbol}</span>
+                <span style={{color:'var(--text2)', fontSize:'0.82rem', marginLeft:10}}>{t.date}</span>
+              </div>
+              <div className={`stat-value ${parseFloat(t.pnl)>=0?'positive':'negative'}`} style={{fontSize:'1.1rem'}}>
+                {parseFloat(t.pnl)>=0?'+':''}{t.pnl}€
+              </div>
+            </div>
+            <div className="trade-meta">
+              <span className={`badge ${t.type==='long'?'badge-green':'badge-red'}`}>{t.type?.toUpperCase()}</span>
+              {t.setup && <span className="badge badge-blue">{t.setup}</span>}
+              {t.rr && <span className="badge badge-yellow">R/R {t.rr}</span>}
+            </div>
+            {t.comment && <div className="trade-comment">{t.comment.length > 120 ? t.comment.slice(0,120)+'...' : t.comment}</div>}
+            {t.images?.length > 0 && (
+              <div className="trade-images">
+                {t.images.map((img,i) => (
+                  <img key={i} src={img} className="trade-img" onClick={e => { e.stopPropagation(); setPreviewImg(img); }} />
+                ))}
+              </div>
+            )}
+          </div>
+        ))
+       )}
+
+      {showModal && <TradeModal user={user} trade={editTrade} onClose={() => setShowModal(false)} />}
+      {previewImg && (
+        <div className="img-preview-overlay" onClick={() => setPreviewImg(null)}>
+          <img src={previewImg} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TradeModal({ user, trade, onClose }) {
+  const [form, setForm] = useState({
+    symbol: trade?.symbol || '',
+    date: trade?.date || new Date().toISOString().split('T')[0],
+    type: trade?.type || 'long',
+    entry: trade?.entry || '',
+    sl: trade?.sl || '',
+    tp: trade?.tp || '',
+    pnl: trade?.pnl || '',
+    rr: trade?.rr || '',
+    setup: trade?.setup || '',
+    comment: trade?.comment || '',
+    images: trade?.images || [],
+    emotions: trade?.emotions || '',
+    mistakes: trade?.mistakes || '',
+  });
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef();
+
+  const handleImg = async (e) => {
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
+    setUploading(true);
+    const urls = [];
+    for (const file of files) {
+      const reader = new FileReader();
+      await new Promise(res => { reader.onload = () => { urls.push(reader.result); res(); }; reader.readAsDataURL(file); });
+    }
+    setForm(f => ({ ...f, images: [...(f.images||[]), ...urls] }));
+    setUploading(false);
+  };
+
+  const save = async () => {
+    if (!form.symbol) return;
+    setSaving(true);
+    const data = { ...form, uid: user.uid, updatedAt: new Date().toISOString() };
+    if (trade?.id) {
+      await db.collection('trades').doc(trade.id).update(data);
+    } else {
+      await db.collection('trades').add({ ...data, createdAt: new Date().toISOString() });
+    }
+    setSaving(false);
+    onClose();
+  };
+
+  const del = async () => {
+    if (!trade?.id || !confirm('Supprimer ce trade ?')) return;
+    await db.collection('trades').doc(trade.id).delete();
+    onClose();
+  };
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-title">{trade ? 'Modifier le trade' : 'Nouveau trade'}</div>
+        <div className="form-row">
+          <div className="form-field">
+            <label className="form-label">Symbole *</label>
+            <input className="input" placeholder="BTC, EUR/USD..." value={form.symbol} onChange={e => setForm({...form, symbol:e.target.value.toUpperCase()})} />
+          </div>
+          <div className="form-field">
+            <label className="form-label">Date</label>
+            <input className="input" type="date" value={form.date} onChange={e => setForm({...form, date:e.target.value})} />
+          </div>
+          <div className="form-field">
+            <label className="form-label">Direction</label>
+            <select className="input select" value={form.type} onChange={e => setForm({...form, type:e.target.value})}>
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
+          </div>
+        </div>
+        <div className="form-row">
+          <div className="form-field">
+            <label className="form-label">Entrée</label>
+            <input className="input" type="number" value={form.entry} onChange={e => setForm({...form, entry:e.target.value})} placeholder="0.00" />
+          </div>
+          <div className="form-field">
+            <label className="form-label">Stop Loss</label>
+            <input className="input" type="number" value={form.sl} onChange={e => setForm({...form, sl:e.target.value})} placeholder="0.00" />
+          </div>
+          <div className="form-field">
+            <label className="form-label">Take Profit</label>
+            <input className="input" type="number" value={form.tp} onChange={e => setForm({...form, tp:e.target.value})} placeholder="0.00" />
+          </div>
+        </div>
+        <div className="form-row">
+          <div className="form-field">
+            <label className="form-label">P&L (€)</label>
+            <input className="input" type="number" value={form.pnl} onChange={e => setForm({...form, pnl:e.target.value})} placeholder="+/-" />
+          </div>
+          <div className="form-field">
+            <label className="form-label">R/R obtenu</label>
+            <input className="input" value={form.rr} onChange={e => setForm({...form, rr:e.target.value})} placeholder="ex: 2.5" />
+          </div>
+          <div className="form-field">
+            <label className="form-label">Setup</label>
+            <input className="input" value={form.setup} onChange={e => setForm({...form, setup:e.target.value})} placeholder="Breakout, Range..." />
+          </div>
+        </div>
+        <div className="form-field" style={{marginBottom:12}}>
+          <label className="form-label">Analyse / Commentaire</label>
+          <textarea className="input textarea" value={form.comment} onChange={e => setForm({...form, comment:e.target.value})} placeholder="Pourquoi ce trade ? Qu'est-ce qui s'est passé ?" />
+        </div>
+        <div className="form-field" style={{marginBottom:12}}>
+          <label className="form-label">État émotionnel</label>
+          <input className="input" value={form.emotions} onChange={e => setForm({...form, emotions:e.target.value})} placeholder="Confiant, stressé, FOMOté..." />
+        </div>
+        <div className="form-field" style={{marginBottom:16}}>
+          <label className="form-label">Erreurs identifiées</label>
+          <textarea className="input textarea" style={{minHeight:60}} value={form.mistakes} onChange={e => setForm({...form, mistakes:e.target.value})} placeholder="Ce que j'aurais dû faire différemment..." />
+        </div>
+
+        {/* Images */}
+        <div style={{marginBottom:16}}>
+          <label className="form-label" style={{marginBottom:8, display:'block'}}>Screenshots des graphiques</label>
+          <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:8}}>
+            {form.images?.map((img,i) => (
+              <div key={i} style={{position:'relative'}}>
+                <img src={img} style={{width:72, height:56, objectFit:'cover', borderRadius:6, border:'1px solid var(--border)'}} />
+                <div onClick={() => setForm(f => ({...f, images:f.images.filter((_,j)=>j!==i)}))}
+                  style={{position:'absolute',top:-6,right:-6,width:18,height:18,background:'var(--red)',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',fontSize:'0.65rem',color:'#fff',fontWeight:700}}>✕</div>
+              </div>
+            ))}
+            <div onClick={() => fileRef.current.click()} style={{width:72, height:56, border:'1px dashed var(--border)', borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:'var(--text3)', fontSize:'1.2rem'}}>
+              {uploading ? '...' : '+'}
+            </div>
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" multiple style={{display:'none'}} onChange={handleImg} />
+        </div>
+
+        <div className="modal-actions">
+          {trade && <button className="btn btn-sm btn-danger" onClick={del}>Supprimer</button>}
+          <button className="btn btn-sm btn-outline" onClick={onClose}>Annuler</button>
+          <button className="btn btn-sm" onClick={save} disabled={saving}>{saving ? '...' : 'Sauvegarder'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===================== EVAL PAGE =====================
+function EvalPage({ user }) {
+  const [evals, setEvals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const chartRef = useRef(null);
+  const chartInstance = useRef(null);
+
+  useEffect(() => {
+    if (!db || !user) return;
+    const unsub = db.collection('evaluations').where('uid','==',user.uid).orderBy('date','asc').onSnapshot(snap => {
+      setEvals(snap.docs.map(d => ({ id:d.id, ...d.data() })));
+      setLoading(false);
+    });
+    return () => unsub();
+  }, [user]);
+
+  useEffect(() => {
+    if (!chartRef.current || evals.length === 0) return;
+    if (chartInstance.current) chartInstance.current.destroy();
+    const ctx = chartRef.current.getContext('2d');
+    chartInstance.current = new Chart(ctx, {
+      type:'line',
+      data:{
+        labels: evals.map(e => e.date),
+        datasets:[
+          { label:'Analyse', data: evals.map(e=>e.analyse), borderColor:'#00e5a0', tension:0.4, fill:false, pointRadius:4 },
+          { label:'Psycho', data: evals.map(e=>e.psycho), borderColor:'#0077ff', tension:0.4, fill:false, pointRadius:4 },
+          { label:'Discipline', data: evals.map(e=>e.discipline), borderColor:'#f5c518', tension:0.4, fill:false, pointRadius:4 },
+          { label:'Gestion R', data: evals.map(e=>e.gestionRisque), borderColor:'#ff4d6d', tension:0.4, fill:false, pointRadius:4 },
+        ]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        scales:{
+          y:{min:0,max:10,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8892a4'}},
+          x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8892a4', maxTicksLimit:8}}
+        },
+        plugins:{legend:{labels:{color:'#8892a4',boxWidth:12}}}
+      }
+    });
+    return () => { if(chartInstance.current) chartInstance.current.destroy(); };
+  }, [evals]);
+
+  const last = evals[evals.length-1];
+  const avgScore = last ? Math.round((last.analyse+last.psycho+last.discipline+last.gestionRisque)/4*10)/10 : null;
+
+  return (
+    <div className="page">
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:12, marginBottom:20}}>
+        <div>
+          <div className="page-title">📊 Auto-Évaluation</div>
+          <div className="page-sub">Trace ton évolution sur 4 axes clés</div>
+        </div>
+        <button className="btn btn-sm" onClick={() => setShowModal(true)}>+ Nouvelle éval</button>
+      </div>
+
+      {last && (
+        <div className="grid-2" style={{marginBottom:20}}>
+          <div className="card" style={{display:'flex', alignItems:'center', gap:20}}>
+            <div className="score-circle" style={{borderColor: avgScore >= 7 ? 'var(--green)' : avgScore >= 5 ? 'var(--yellow)' : 'var(--red)'}}>
+              <div className="score-num" style={{color: avgScore >= 7 ? 'var(--green)' : avgScore >= 5 ? 'var(--yellow)' : 'var(--red)'}}>{avgScore}</div>
+              <div className="score-label">/ 10</div>
+            </div>
+            <div>
+              <div style={{fontWeight:700, marginBottom:4}}>Score global</div>
+              <div style={{fontSize:'0.8rem', color:'var(--text2)'}}>Dernière évaluation<br/>{last.date}</div>
+            </div>
+          </div>
+          <div className="card">
+            {[{k:'analyse',l:'Analyse'},{k:'psycho',l:'Psychologie'},{k:'discipline',l:'Discipline'},{k:'gestionRisque',l:'Gestion du risque'}].map(({k,l}) => (
+              <div key={k} style={{marginBottom:8}}>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:'0.78rem',marginBottom:3}}>
+                  <span style={{color:'var(--text2)'}}>{l}</span>
+                  <span style={{fontWeight:700,fontFamily:'Space Mono'}}>{last[k]}/10</span>
+                </div>
+                <div className="progress-bar"><div className="progress-fill" style={{width:`${last[k]*10}%`, background: last[k]>=7?'var(--green)':last[k]>=5?'var(--yellow)':'var(--red)'}}></div></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {evals.length >= 2 && (
+        <div className="card" style={{marginBottom:20}}>
+          <div className="card-title">Courbe d'évolution</div>
+          <div className="chart-wrapper"><canvas ref={chartRef}></canvas></div>
+        </div>
+      )}
+
+      {loading ? <div style={{textAlign:'center',padding:40}}><div className="spinner"></div></div> :
+       evals.length === 0 ? (
+        <div className="empty">
+          <div className="empty-icon">📈</div>
+          <div className="empty-text">Commence ton suivi en ajoutant ta première évaluation !</div>
+        </div>
+       ) : (
+        <div>
+          <div style={{fontSize:'0.8rem', fontWeight:700, color:'var(--text3)', textTransform:'uppercase', marginBottom:12}}>Historique</div>
+          {[...evals].reverse().map(ev => (
+            <div key={ev.id} className="card" style={{marginBottom:10}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                <span style={{fontWeight:700}}>{ev.date}</span>
+                <span style={{fontFamily:'Space Mono', fontWeight:700, color:'var(--accent)'}}>{Math.round((ev.analyse+ev.psycho+ev.discipline+ev.gestionRisque)/4*10)/10}/10</span>
+              </div>
+              <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                <span className="badge badge-green">Analyse: {ev.analyse}</span>
+                <span className="badge badge-blue">Psycho: {ev.psycho}</span>
+                <span className="badge badge-yellow">Discipline: {ev.discipline}</span>
+                <span className="badge badge-red">Risque: {ev.gestionRisque}</span>
+              </div>
+              {ev.note && <div style={{fontSize:'0.82rem',color:'var(--text2)',marginTop:8}}>{ev.note}</div>}
+            </div>
+          ))}
+        </div>
+       )}
+
+      {showModal && <EvalModal user={user} onClose={() => setShowModal(false)} />}
+    </div>
+  );
+}
+
+function EvalModal({ user, onClose }) {
+  const [form, setForm] = useState({ date: new Date().toISOString().split('T')[0], analyse:5, psycho:5, discipline:5, gestionRisque:5, note:'' });
+  const [saving, setSaving] = useState(false);
+  const avg = Math.round((form.analyse+form.psycho+form.discipline+form.gestionRisque)/4*10)/10;
+
+  const save = async () => {
+    setSaving(true);
+    await db.collection('evaluations').add({ ...form, uid: user.uid, createdAt: new Date().toISOString() });
+    setSaving(false);
+    onClose();
+  };
+
+  const sliders = [
+    {k:'analyse', label:'📊 Qualité d\'analyse', desc:'Tes analyses étaient-elles pertinentes ?'},
+    {k:'psycho', label:'🧠 Psychologie', desc:'As-tu géré tes émotions correctement ?'},
+    {k:'discipline', label:'🎯 Discipline', desc:'As-tu respecté ton plan de trading ?'},
+    {k:'gestionRisque', label:'🛡️ Gestion du risque', desc:'As-tu bien géré tes tailles de position et tes SL ?'},
+  ];
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-title">Nouvelle Auto-Évaluation</div>
+        <div style={{display:'flex', alignItems:'center', gap:20, marginBottom:20}}>
+          <div className="score-circle" style={{borderColor: avg>=7?'var(--green)':avg>=5?'var(--yellow)':'var(--red)'}}>
+            <div className="score-num" style={{color: avg>=7?'var(--green)':avg>=5?'var(--yellow)':'var(--red)'}}>{avg}</div>
+            <div className="score-label">/ 10</div>
+          </div>
+          <div className="form-field">
+            <label className="form-label">Date</label>
+            <input className="input" type="date" value={form.date} onChange={e => setForm({...form, date:e.target.value})} />
+          </div>
+        </div>
+        {sliders.map(s => (
+          <div key={s.k} className="eval-slider-group">
+            <div className="eval-slider-header">
+              <div>
+                <div className="eval-slider-label">{s.label}</div>
+                <div style={{fontSize:'0.72rem', color:'var(--text3)'}}>{s.desc}</div>
+              </div>
+              <div className="eval-slider-value" style={{color: form[s.k]>=7?'var(--green)':form[s.k]>=5?'var(--yellow)':'var(--red)'}}>
+                {form[s.k]}/10
+              </div>
+            </div>
+            <input type="range" min={0} max={10} step={0.5} value={form[s.k]} onChange={e => setForm({...form, [s.k]: parseFloat(e.target.value)})} />
+          </div>
+        ))}
+        <div className="form-field" style={{marginTop:8}}>
+          <label className="form-label">Note / Réflexion du jour</label>
+          <textarea className="input textarea" value={form.note} onChange={e => setForm({...form, note:e.target.value})} placeholder="Ce que j'ai appris aujourd'hui, ce que je veux améliorer..." />
+        </div>
+        <div className="modal-actions">
+          <button className="btn btn-sm btn-outline" onClick={onClose}>Annuler</button>
+          <button className="btn btn-sm" onClick={save} disabled={saving}>{saving ? '...' : 'Sauvegarder'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===================== SETTINGS PAGE =====================
+function SettingsPage({ config, onSave, user }) {
+  const [cfg, setCfg] = useState(config.firebaseConfig || {});
+  const [claudeKey, setClaudeKey] = useState(config.claudeApiKey || '');
+  const [saved, setSaved] = useState(false);
+
+  const save = () => {
+    onSave({ firebaseConfig: cfg, claudeApiKey: claudeKey });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  return (
+    <div className="page">
+      <div className="page-title">⚙️ Paramètres</div>
+      <div className="page-sub">Configuration de l'application</div>
+
+      <div className="card" style={{marginBottom:16}}>
+        <div className="card-title">Compte</div>
+        <div style={{color:'var(--text2)', fontSize:'0.85rem', marginBottom:12}}>Connecté en tant que <strong style={{color:'var(--text)'}}>{user.email}</strong></div>
+        <button className="btn btn-sm btn-outline" onClick={() => auth.signOut()}>Se déconnecter</button>
+      </div>
+
+      <div className="card" style={{marginBottom:16}}>
+        <div className="card-title">Configuration Firebase</div>
+        {['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].map(k => (
+          <div key={k} style={{marginBottom:8}}>
+            <label className="form-label" style={{display:'block',marginBottom:4}}>{k}</label>
+            <input className="firebase-config-input" value={cfg[k]||''} onChange={e => setCfg({...cfg,[k]:e.target.value})} />
+          </div>
+        ))}
+      </div>
+
+      <div className="card" style={{marginBottom:20}}>
+        <div className="card-title">Clé API Claude (IA Trading)</div>
+        <div style={{fontSize:'0.78rem', color:'var(--text2)', marginBottom:12}}>
+          Obtiens ta clé sur <a href="https://console.anthropic.com" target="_blank" style={{color:'var(--accent)'}}>console.anthropic.com</a>
+        </div>
+        <input className="firebase-config-input" type="password" placeholder="sk-ant-api03-..." value={claudeKey} onChange={e => setClaudeKey(e.target.value)} />
+      </div>
+
+      <button className="btn" onClick={save}>{saved ? '✅ Sauvegardé !' : 'Sauvegarder les paramètres'}</button>
+    </div>
+  );
+}
+
+// ===================== RENDER =====================
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
